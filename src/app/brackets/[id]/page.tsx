@@ -56,7 +56,7 @@ async function PlayerBracket({ bracket }: { bracket: Bracket }) {
         {bracket.assignment_status !== "confirmed" ? (
           <p className="text-blush/80">
             {me?.status === "confirmed" ? "You're confirmed! " : "Your spot is pending confirmation. "}
-            Court assignments haven&apos;t been posted yet — you&apos;ll get a text when they are.
+            Court assignments haven&apos;t been posted yet — check back here.
           </p>
         ) : myCourt ? (
           <p className="font-display text-xl text-white">

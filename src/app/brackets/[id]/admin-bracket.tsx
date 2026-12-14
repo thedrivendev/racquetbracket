@@ -18,15 +18,13 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { AddPlayers } from "./add-players";
 
 type RosterEntry = { status: RosterStatus; confirmed_at: string | null; players: Player };
-type SmsRow = { id: string; kind: string; to_phone: string; body: string; status: string; error: string | null; created_at: string };
 
 export async function AdminBracket({ bracket }: { bracket: Bracket }) {
   const supabase = await createClient();
-  const [{ data: rosterData }, { data: courtData }, { data: allPlayers }, { data: smsData }] = await Promise.all([
+  const [{ data: rosterData }, { data: courtData }, { data: allPlayers }] = await Promise.all([
     supabase.from("bracket_players").select("status, confirmed_at, players(*)").eq("bracket_id", bracket.id),
     supabase.rpc("get_bracket_courts", { bid: bracket.id }),
     supabase.from("players").select("*").order("name"),
-    supabase.from("sms_log").select("id, kind, to_phone, body, status, error, created_at").eq("bracket_id", bracket.id).order("created_at", { ascending: false }).limit(30),
   ]);
 
   const roster = ((rosterData ?? []) as unknown as RosterEntry[]).sort((a, b) => a.players.name.localeCompare(b.players.name));
@@ -38,7 +36,6 @@ export async function AdminBracket({ bracket }: { bracket: Bracket }) {
   const assignedIds = new Set(courts.flatMap((c) => [...c.team1, ...c.team2]).map((p) => p.id));
   const sittingOut = confirmed.filter((r) => !assignedIds.has(r.players.id));
   const perCourt = bracket.format === "singles" ? 2 : 4;
-  const sms = (smsData ?? []) as SmsRow[];
   const fields = { bracket_id: bracket.id };
 
   return (
@@ -54,10 +51,10 @@ export async function AdminBracket({ bracket }: { bracket: Bracket }) {
             <ActionForm
               action={confirmPlayers}
               fields={{ ...fields, all: "1" }}
-              label={`Confirm all ${pending.length} & text`}
-              pendingLabel="Texting…"
+              label={`Confirm all ${pending.length}`}
+              pendingLabel="Saving…"
               className="btn btn-cyan"
-              confirm={`Confirm ${pending.length} pending player(s) and text each of them?`}
+              confirm={`Confirm ${pending.length} pending player(s)?`}
             />
           )}
         </div>
@@ -91,7 +88,7 @@ export async function AdminBracket({ bracket }: { bracket: Bracket }) {
                     <td className="py-2">
                       <div className="flex flex-wrap justify-end gap-2">
                         {status === "pending" ? (
-                          <ActionForm action={confirmPlayers} fields={{ ...fields, player_id: p.id }} label="Confirm & text" pendingLabel="Texting…" className="btn btn-cyan !px-3 !py-1" />
+                          <ActionForm action={confirmPlayers} fields={{ ...fields, player_id: p.id }} label="Confirm" pendingLabel="Saving…" className="btn btn-cyan !px-3 !py-1" />
                         ) : (
                           <form action={unconfirmPlayer}>
                             <input type="hidden" name="bracket_id" value={bracket.id} />
@@ -163,15 +160,15 @@ export async function AdminBracket({ bracket }: { bracket: Bracket }) {
               <ActionForm
                 action={confirmAssignments}
                 fields={fields}
-                label="Confirm courts & text players"
-                pendingLabel="Texting…"
+                label="Confirm courts"
+                pendingLabel="Saving…"
                 className="btn btn-cyan"
-                confirm="Lock in these courts and text every confirmed player?"
+                confirm="Lock in these courts and show them to players?"
               />
             ) : (
               <form action={reopenAssignments} className="flex flex-wrap items-center gap-3">
                 <input type="hidden" name="bracket_id" value={bracket.id} />
-                <span className="text-sm text-neon-cyan">Courts confirmed and texted.</span>
+                <span className="text-sm text-neon-cyan">Courts confirmed and visible to players.</span>
                 <button className="btn btn-ghost">Reopen to re-shuffle</button>
               </form>
             )}
@@ -181,35 +178,13 @@ export async function AdminBracket({ bracket }: { bracket: Bracket }) {
         )}
       </section>
 
-      {/* ---------------- SMS log ---------------- */}
-      <section className="neon-card space-y-3 p-6">
-        <h2 className="heading-neon text-lg">Text messages</h2>
-        {sms.length === 0 ? (
-          <p className="text-sm text-blush/70">No texts sent yet.</p>
-        ) : (
-          <ul className="max-h-80 space-y-2 overflow-y-auto pr-1 text-sm">
-            {sms.map((m) => (
-              <li key={m.id} className="rounded-lg border border-neon-blue/30 p-3">
-                <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-                  <span className={`chip ${m.status === "sent" ? "text-neon-cyan" : m.status === "failed" ? "text-red-300" : "text-sunset"}`}>{m.status}</span>
-                  <span className="text-blush/60">{m.kind === "roster_confirmed" ? "Roster" : "Courts"} → {formatPhone(m.to_phone)}</span>
-                  <span className="ml-auto text-blush/40">{new Date(m.created_at).toLocaleString()}</span>
-                </div>
-                <p className="text-blush/90">{m.body}</p>
-                {m.error && <p className="mt-1 text-xs text-red-300">{m.error}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {/* ---------------- Settings ---------------- */}
       <section className="neon-card space-y-5 p-6">
         <h2 className="heading-neon text-lg">Bracket settings</h2>
         <BracketForm bracket={bracket} eventInput={isoToLocalInput(bracket.event_at)} />
         <form action={deleteBracket} className="border-t border-hot-pink/20 pt-4">
           <input type="hidden" name="id" value={bracket.id} />
-          <ConfirmButton className="btn btn-danger" message={`Delete "${bracket.name}"? This removes its roster, courts, and text history.`}>Delete bracket</ConfirmButton>
+          <ConfirmButton className="btn btn-danger" message={`Delete "${bracket.name}"? This removes its roster and courts.`}>Delete bracket</ConfirmButton>
         </form>
       </section>
     </div>

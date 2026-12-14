@@ -5,13 +5,11 @@ import { redirect } from "next/navigation";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { randomizeCourts, type RandomizerPlayer } from "@/lib/randomizer";
-import { appUrl, sendSms } from "@/lib/sms";
-import { formatEventTime, localInputToIso } from "@/lib/time";
-import type { Bracket, Player } from "@/lib/types";
+import { localInputToIso } from "@/lib/time";
+import type { Bracket } from "@/lib/types";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 /** Load a bracket and make sure the caller is its creator or the super admin. */
 async function managedBracket(bracketId: string) {
@@ -119,37 +117,22 @@ export async function unconfirmPlayer(fd: FormData) {
   revalidatePath(bracketPath(id));
 }
 
-/** Confirm one player (player_id) or every pending player (all=1) and text each of them. */
+/** Confirm one player (player_id) or every pending player (all=1). */
 export async function confirmPlayers(_: ActionState, fd: FormData): Promise<ActionState> {
   const id = String(fd.get("bracket_id") ?? "");
   try {
-    const { supabase, bracket } = await managedBracket(id);
-    let query = supabase.from("bracket_players").select("player_id, players(id, name, phone)").eq("bracket_id", id).eq("status", "pending");
-    if (fd.get("all") !== "1") query = query.eq("player_id", String(fd.get("player_id") ?? ""));
-    const { data: rows, error } = await query;
-    if (error) return { error: error.message };
-    if (!rows?.length) return { ok: "No pending players to confirm." };
-
-    const playerIds = rows.map((r) => r.player_id);
-    const { error: upErr } = await supabase
+    const { supabase } = await managedBracket(id);
+    let query = supabase
       .from("bracket_players")
       .update({ status: "confirmed", confirmed_at: new Date().toISOString() })
       .eq("bracket_id", id)
-      .in("player_id", playerIds);
-    if (upErr) return { error: upErr.message };
-
-    const players = rows.map((r) => r.players as unknown as Pick<Player, "id" | "name" | "phone">);
-    const summary = await notify(
-      supabase,
-      bracket,
-      "roster_confirmed",
-      players.map((p) => ({
-        player: p,
-        body: `RacquetBracket: You're confirmed for ${bracket.name} — ${eventLine(bracket)}. Court assignments coming soon. ${appUrl(bracketPath(id))}`,
-      })),
-    );
+      .eq("status", "pending");
+    if (fd.get("all") !== "1") query = query.eq("player_id", String(fd.get("player_id") ?? ""));
+    const { data, error } = await query.select("player_id");
+    if (error) return { error: error.message };
+    if (!data?.length) return { ok: "No pending players to confirm." };
     revalidatePath(bracketPath(id));
-    return { ok: `Confirmed ${players.length} player${players.length === 1 ? "" : "s"}. ${summary}` };
+    return { ok: `Confirmed ${data.length} player${data.length === 1 ? "" : "s"}.` };
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -190,7 +173,7 @@ export async function runRandomizer(_: ActionState, fd: FormData): Promise<Actio
     });
     if (saveErr) return { error: saveErr.message };
     revalidatePath(bracketPath(id));
-    return { ok: `Shuffled into ${result.courts.length} court${result.courts.length === 1 ? "" : "s"} (${mode} mode). Review, then confirm to text players.` };
+    return { ok: `Shuffled into ${result.courts.length} court${result.courts.length === 1 ? "" : "s"} (${mode} mode). Review, then confirm to post them to players.` };
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -201,45 +184,16 @@ export async function confirmAssignments(_: ActionState, fd: FormData): Promise<
   try {
     const { supabase, bracket } = await managedBracket(id);
     if (bracket.assignment_status !== "draft") return { error: "Run the randomizer first." };
-
-    const [{ data: assigned }, { data: roster }] = await Promise.all([
-      supabase.from("court_assignments").select("court_number, team, players(id, name, phone)").eq("bracket_id", id),
-      supabase.from("bracket_players").select("players(id, name, phone)").eq("bracket_id", id).eq("status", "confirmed"),
-    ]);
-    type P = Pick<Player, "id" | "name" | "phone">;
-    const slots = (assigned ?? []).map((a) => ({ court: a.court_number as number, team: a.team as number, player: a.players as unknown as P }));
-    if (!slots.length) return { error: "No assignments to confirm." };
+    const { count } = await supabase.from("court_assignments").select("id", { count: "exact", head: true }).eq("bracket_id", id);
+    if (!count) return { error: "No assignments to confirm." };
 
     const { error } = await supabase
       .from("brackets")
       .update({ assignment_status: "confirmed", assignments_confirmed_at: new Date().toISOString() })
       .eq("id", id);
     if (error) return { error: error.message };
-
-    const link = appUrl(bracketPath(id));
-    const names = (ps: P[]) => ps.map((p) => p.name).join(" & ");
-    const messages = slots.map(({ court, team, player }) => {
-      const onCourt = slots.filter((s) => s.court === court);
-      const partners = onCourt.filter((s) => s.team === team && s.player.id !== player.id).map((s) => s.player);
-      const opponents = onCourt.filter((s) => s.team !== team).map((s) => s.player);
-      const who =
-        bracket.format === "doubles"
-          ? `Partner: ${names(partners)}. Opponents: ${names(opponents)}.`
-          : `Opponent: ${names(opponents)}.`;
-      return { player, body: `RacquetBracket: ${bracket.name} — ${eventLine(bracket)}. You're on COURT ${court}. ${who} ${link}` };
-    });
-
-    const assignedIds = new Set(slots.map((s) => s.player.id));
-    for (const r of roster ?? []) {
-      const p = r.players as unknown as P;
-      if (!assignedIds.has(p.id)) {
-        messages.push({ player: p, body: `RacquetBracket: Courts for ${bracket.name} are set — you're sitting out this round. ${link}` });
-      }
-    }
-
-    const summary = await notify(supabase, bracket, "assignment_confirmed", messages);
     revalidatePath(bracketPath(id));
-    return { ok: `Court assignments confirmed. ${summary}` };
+    return { ok: "Court assignments confirmed. Players can now see their courts." };
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -250,38 +204,4 @@ export async function reopenAssignments(fd: FormData) {
   const { supabase } = await managedBracket(id);
   await supabase.from("brackets").update({ assignment_status: "draft", assignments_confirmed_at: null }).eq("id", id);
   revalidatePath(bracketPath(id));
-}
-
-// ---------------------------------------------------------------------------
-// SMS
-// ---------------------------------------------------------------------------
-
-function eventLine(b: Bracket) {
-  return [formatEventTime(b.event_at), b.location].filter(Boolean).join(" @ ");
-}
-
-async function notify(
-  supabase: Supabase,
-  bracket: Bracket,
-  kind: "roster_confirmed" | "assignment_confirmed",
-  messages: { player: Pick<Player, "id" | "phone">; body: string }[],
-) {
-  const results = await Promise.all(messages.map((m) => sendSms(m.player.phone, m.body)));
-  await supabase.from("sms_log").insert(
-    messages.map((m, i) => ({
-      bracket_id: bracket.id,
-      player_id: m.player.id,
-      kind,
-      to_phone: m.player.phone,
-      body: m.body,
-      status: results[i].status,
-      provider_id: results[i].providerId ?? null,
-      error: results[i].error ?? null,
-    })),
-  );
-  const sent = results.filter((r) => r.status === "sent").length;
-  const failed = results.filter((r) => r.status === "failed").length;
-  const skipped = results.filter((r) => r.status === "skipped").length;
-  if (skipped) return `Texts not sent: Twilio isn't configured (${skipped} logged).`;
-  return failed ? `${sent} text${sent === 1 ? "" : "s"} sent, ${failed} failed — see the SMS log.` : `${sent} text${sent === 1 ? "" : "s"} sent.`;
 }

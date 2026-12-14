@@ -11,7 +11,7 @@ const nasalization = localFont({ src: "./fonts/nasalization-rg.otf", variable: "
 
 export const metadata: Metadata = {
   title: "RacquetBracket",
-  description: "Tennis court brackets with randomized court assignments and SMS notifications.",
+  description: "Tennis court brackets with randomized court assignments.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

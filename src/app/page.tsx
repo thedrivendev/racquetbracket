@@ -11,7 +11,7 @@ export default async function Home() {
       <p className="heading-neon max-w-xl text-sm sm:text-base">Courts. Partners. Neon.</p>
       <p className="max-w-xl text-blush/80">
         Build singles or doubles court brackets, randomize who plays where — or mix NTRP levels with Combo mode — and
-        text every player their court the moment it&apos;s locked in.
+        post every player&apos;s court the moment it&apos;s locked in.
       </p>
       <div className="flex flex-wrap justify-center gap-4">
         <Link href="/login" className="btn btn-pink">
