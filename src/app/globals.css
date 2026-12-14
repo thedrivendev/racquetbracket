@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #0b0420;
+  --color-plum: #1a0838;
+  --color-violet: #2a0f5c;
+  --color-grape: #4a1690;
+  --color-neon-pink: #ff2bd6;
+  --color-hot-pink: #ff71ce;
+  --color-blush: #ffc6f1;
+  --color-neon-cyan: #2de2ff;
+  --color-neon-blue: #5b6cff;
+  --color-sunset: #ff9b5e;
+
+  --font-sans: var(--font-exo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-orbitron), ui-sans-serif, sans-serif;
+  --font-logo: var(--font-nasalization), var(--font-orbitron), sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100dvh;
+  color: #f4e9ff;
+  background-color: var(--color-night);
+  background-image:
+    /* scanlines across the sky */
+    repeating-linear-gradient(to bottom, rgb(255 43 214 / 0.07) 0 2px, transparent 2px 9px),
+    /* sky: deep purple -> magenta glow at the horizon */
+    linear-gradient(to bottom, #12052e 0%, #2a0f5c 25%, #7a1a9c 45%, #ff2bd6 60%, #1a0838 60%, #0b0420 100%);
+  background-attachment: fixed;
+}
+
+@layer components {
+  .logo-script {
+    font-family: var(--font-logo);
+    letter-spacing: 0.04em;
+    color: var(--color-neon-cyan);
+    text-shadow:
+      0 0 4px rgb(255 255 255 / 0.6),
+      0 0 12px var(--color-neon-cyan),
+      0 0 28px rgb(45 226 255 / 0.6),
+      0 0 48px rgb(45 226 255 / 0.4);
+  }
+
+  .heading-neon {
+    font-family: var(--font-display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #fff;
+    text-shadow:
+      0 0 6px var(--color-neon-cyan),
+      0 0 18px rgb(45 226 255 / 0.6);
+  }
+
+  .neon-card {
+    border-radius: 1rem;
+    border: 1px solid rgb(255 113 206 / 0.45);
+    background: linear-gradient(160deg, rgb(42 15 92 / 0.85), rgb(11 4 32 / 0.9));
+    box-shadow:
+      0 0 0 1px rgb(45 226 255 / 0.08) inset,
+      0 0 24px rgb(255 43 214 / 0.18);
+    backdrop-filter: blur(6px);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.6rem;
+    padding: 0.55rem 1.1rem;
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition:
+      box-shadow 150ms,
+      transform 150ms,
+      opacity 150ms;
+    cursor: pointer;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn:not(:disabled):active {
+    transform: translateY(1px);
+  }
+  .btn-pink {
+    color: #fff;
+    background: linear-gradient(180deg, #ff71ce, #d01ab3);
+    box-shadow: 0 0 14px rgb(255 43 214 / 0.6);
+  }
+  .btn-pink:not(:disabled):hover {
+    box-shadow: 0 0 24px rgb(255 43 214 / 0.95);
+  }
+  .btn-cyan {
+    color: #0b0420;
+    background: linear-gradient(180deg, #8ff3ff, #2de2ff);
+    box-shadow: 0 0 14px rgb(45 226 255 / 0.55);
+  }
+  .btn-cyan:not(:disabled):hover {
+    box-shadow: 0 0 24px rgb(45 226 255 / 0.9);
+  }
+  .btn-ghost {
+    color: var(--color-blush);
+    border: 1px solid rgb(255 113 206 / 0.6);
+    background: transparent;
+  }
+  .btn-ghost:not(:disabled):hover {
+    background: rgb(255 43 214 / 0.12);
+  }
+  .btn-danger {
+    color: #ffd0d8;
+    border: 1px solid rgb(255 80 110 / 0.7);
+    background: rgb(255 80 110 / 0.08);
+  }
+
+  .field-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-neon-cyan);
+  }
+  .field {
+    width: 100%;
+    border-radius: 0.55rem;
+    border: 1px solid rgb(91 108 255 / 0.55);
+    background: rgb(11 4 32 / 0.75);
+    padding: 0.55rem 0.75rem;
+    color: #fff;
+    outline: none;
+  }
+  .field:focus {
+    border-color: var(--color-neon-cyan);
+    box-shadow: 0 0 0 3px rgb(45 226 255 / 0.25);
+  }
+  .field::placeholder {
+    color: rgb(244 233 255 / 0.35);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 0.1rem 0.6rem;
+    font-family: var(--font-display);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid currentColor;
+  }
+
+  .court-surface {
+    position: relative;
+    border-radius: 0.75rem;
+    border: 2px solid var(--color-neon-cyan);
+    background:
+      linear-gradient(to right, transparent calc(50% - 1px), rgb(255 255 255 / 0.75) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+      linear-gradient(160deg, #3b1690, #1a0838);
+    box-shadow:
+      0 0 16px rgb(45 226 255 / 0.45),
+      inset 0 0 24px rgb(45 226 255 / 0.15);
+  }
+}
