@@ -5,11 +5,18 @@ export type SmsResult = { status: "sent" | "failed" | "skipped"; providerId?: st
 
 let client: ReturnType<typeof twilio> | null = null;
 
+/**
+ * Auth with an API key (TWILIO_API_KEY_SID + TWILIO_API_KEY_SECRET, recommended)
+ * or the account Auth Token. Both need TWILIO_ACCOUNT_SID (starts with "AC").
+ */
 function getClient() {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  if (!sid || !token) return null;
-  client ??= twilio(sid, token);
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const keySid = process.env.TWILIO_API_KEY_SID;
+  const keySecret = process.env.TWILIO_API_KEY_SECRET;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  if (!accountSid?.startsWith("AC")) return null;
+  if (keySid && keySecret) client ??= twilio(keySid, keySecret, { accountSid });
+  else if (authToken) client ??= twilio(accountSid, authToken);
   return client;
 }
 
