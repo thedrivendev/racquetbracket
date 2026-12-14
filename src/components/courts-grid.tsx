@@ -32,10 +32,13 @@ export function CourtsGrid({ courts, draft = false }: { courts: Court[]; draft?:
   );
 }
 
+/** Higher NTRP on the upper row, lower on the bottom row; ties stay alphabetical. */
+const byLevelDesc = (a: CourtPlayer, b: CourtPlayer) => b.ntrp - a.ntrp || a.name.localeCompare(b.name);
+
 function Team({ players, align = "left" }: { players: CourtPlayer[]; align?: "left" | "right" }) {
   return (
     <ul className={`space-y-2 ${align === "right" ? "text-right" : ""}`}>
-      {players.map((p) => (
+      {[...players].sort(byLevelDesc).map((p) => (
         <li key={p.id} className={p.isMe ? "text-hot-pink" : "text-white"}>
           <div className="font-semibold leading-tight">{p.name}{p.isMe && " (you)"}</div>
           <div className="font-display text-[0.65rem] tracking-widest text-neon-cyan">NTRP {p.ntrp.toFixed(1)}</div>
