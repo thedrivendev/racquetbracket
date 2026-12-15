@@ -22,7 +22,7 @@ type RosterEntry = { status: RosterStatus; confirmed_at: string | null; players:
 
 const MODE_LABELS = {
   random: { title: "Random", hint: "anyone with anyone" },
-  combo: { title: "Combo", hint: "pairs mix rating levels" },
+  combo: { title: "Combo", hint: "mixed rating pairs" },
   mixed: { title: "Mixed", hint: "female and male pairs" },
 } as const;
 

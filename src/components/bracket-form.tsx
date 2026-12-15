@@ -68,7 +68,7 @@ export function BracketForm({ bracket, eventInput }: { bracket?: Bracket; eventI
         <legend className="field-label">Court assignment</legend>
         <div className="flex flex-wrap gap-2 pt-1">
           <ModeOption value="random" title="Random" hint="Anyone with anyone" defaultChecked={(bracket?.mode ?? "random") === "random"} />
-          <ModeOption value="combo" title="Combo" hint="Pairs mix rating levels" defaultChecked={bracket?.mode === "combo"} />
+          <ModeOption value="combo" title="Combo" hint="Mixed rating pairs" defaultChecked={bracket?.mode === "combo"} />
           <ModeOption value="mixed" title="Mixed" hint="Female and male pairs" defaultChecked={bracket?.mode === "mixed"} />
         </div>
       </fieldset>
