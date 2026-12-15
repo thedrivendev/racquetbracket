@@ -10,6 +10,7 @@ export async function Nav() {
     { href: "/dashboard", label: "Brackets" },
     ...(admin ? [{ href: "/players", label: "Players" }] : []),
     ...(profile?.role === "super_admin" ? [{ href: "/admin/users", label: "Users" }] : []),
+    { href: "/account", label: "Account" },
   ];
 
   return (
@@ -23,9 +24,6 @@ export async function Nav() {
               {links.map((l) => (
                 <NavLink key={l.href} href={l.href}>{l.label}</NavLink>
               ))}
-              <form action="/auth/signout" method="post">
-                <button className="rounded px-3 py-2 text-blush/70 hover:text-neon-pink">Sign out</button>
-              </form>
             </nav>
             {/* Phone: hamburger + full-screen overlay */}
             <div className="sm:hidden">

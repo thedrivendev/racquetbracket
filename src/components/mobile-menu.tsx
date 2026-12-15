@@ -91,11 +91,6 @@ export function MobileMenu({ links, logo }: { links: MenuLink[]; logo: React.Rea
               </Link>
             );
           })}
-          <form action="/auth/signout" method="post" className="mt-4 border-t border-hot-pink/30 pt-4">
-            <button className="w-full rounded-lg px-4 py-4 text-left uppercase tracking-widest text-blush/70 hover:bg-neon-pink/10 hover:text-neon-pink">
-              Sign out
-            </button>
-          </form>
         </nav>
       </dialog>
     </>

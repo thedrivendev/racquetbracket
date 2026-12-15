@@ -33,7 +33,7 @@ export default async function UsersPage() {
                 <td className="py-2 pr-4 text-blush/80">{u.email ?? (u.phone ? formatPhone(`+${u.phone.replace(/^\+/, "")}`) : "—")}</td>
                 <td className="py-2">
                   {u.id === me.id ? (
-                    <span className="chip text-hot-pink">super admin (you)</span>
+                    <span className="chip text-hot-pink">super admin</span>
                   ) : (
                     <form action={setRole} className="flex gap-2">
                       <input type="hidden" name="id" value={u.id} />

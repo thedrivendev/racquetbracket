@@ -4,8 +4,20 @@ import { useState } from "react";
 import { formatPhoneInput } from "@/lib/phone";
 
 /** Mobile number field that only accepts the 111-111-1111 pattern. */
-export function PhoneInput({ id, name, className = "field" }: { id?: string; name: string; className?: string }) {
-  const [value, setValue] = useState("");
+export function PhoneInput({
+  id,
+  name,
+  className = "field",
+  defaultValue = "",
+  required = true,
+}: {
+  id?: string;
+  name: string;
+  className?: string;
+  defaultValue?: string;
+  required?: boolean;
+}) {
+  const [value, setValue] = useState(() => formatPhoneInput(defaultValue));
   return (
     <input
       id={id}
@@ -20,7 +32,7 @@ export function PhoneInput({ id, name, className = "field" }: { id?: string; nam
       maxLength={12}
       value={value}
       onChange={(e) => setValue(formatPhoneInput(e.target.value))}
-      required
+      required={required}
     />
   );
 }
