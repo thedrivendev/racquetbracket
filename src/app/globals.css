@@ -19,6 +19,9 @@
 
 html {
   color-scheme: dark;
+  /* iOS Safari widens the layout viewport when anything pokes past the screen edge,
+     which pushes fixed overlays (modals) off center. Clip sideways overflow instead. */
+  overflow-x: clip;
 }
 
 body {
@@ -204,8 +207,17 @@ body {
   }
 
   .confirm-dialog {
+    /* Pin to the viewport and center explicitly rather than relying on UA dialog styles,
+       which differ in iOS Safari. */
+    position: fixed;
+    inset: 0;
     margin: auto;
-    width: min(28rem, calc(100vw - 2rem));
+    width: calc(100% - 2rem);
+    max-width: 28rem;
+    height: fit-content;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    padding: 0;
     border-radius: 1rem;
     border: 1px solid rgb(255 113 206 / 0.6);
     background: linear-gradient(160deg, rgb(42 15 92 / 0.97), rgb(11 4 32 / 0.98));
