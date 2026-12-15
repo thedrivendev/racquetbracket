@@ -33,12 +33,15 @@ export function BracketForm({ bracket, eventInput }: { bracket?: Bracket; eventI
         <label className="field-label">Number of courts</label>
         <input
           name="num_courts"
-          type="number"
-          min={1}
-          max={50}
+          type="text"
+          inputMode="numeric"
+          pattern="([1-9]|[1-4][0-9]|50)"
+          title="A whole number from 1 to 50"
+          maxLength={2}
           className="field"
           value={numCourts}
-          onChange={(e) => setNumCourts(e.target.value)}
+          // Whole numbers only: drop anything that isn't a digit (., e, -, +) and leading zeros.
+          onChange={(e) => setNumCourts(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 2))}
           required
         />
       </div>
@@ -66,7 +69,7 @@ export function BracketForm({ bracket, eventInput }: { bracket?: Bracket; eventI
       </fieldset>
       <fieldset className="sm:col-span-2">
         <legend className="field-label">Court assignment</legend>
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-col gap-2 pt-1">
           <ModeOption value="random" title="Random" hint="Anyone with anyone" defaultChecked={(bracket?.mode ?? "random") === "random"} />
           <ModeOption value="combo" title="Combo" hint="Mixed rating pairs" defaultChecked={bracket?.mode === "combo"} />
           <ModeOption value="mixed" title="Mixed" hint="Female and male pairs" defaultChecked={bracket?.mode === "mixed"} />
