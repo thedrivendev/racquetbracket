@@ -39,7 +39,7 @@ export function CourtsGrid({
   const all = Array.from({ length: count }, (_, i) => byNumber.get(i + 1) ?? { court: i + 1, team1: [], team2: [] });
 
   return (
-    <ul className="grid gap-5 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2">
       {all.map((c) => (
         <li key={c.court}>
           <CourtCard court={c} label={courtName(c.court, labels)} format={format} draft={draft} />

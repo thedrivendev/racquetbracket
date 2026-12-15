@@ -33,7 +33,7 @@ export function AddPlayers({ bracketId, available }: { bracketId: string; availa
         <button type="button" className="btn btn-ghost" onClick={() => setSelected(new Set(shown.map((p) => p.id)))}>Select shown</button>
         <button className="btn btn-cyan" disabled={!selected.size}>Add {selected.size || ""} to bracket</button>
       </div>
-      <ul className="grid max-h-72 gap-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid max-h-72 grid-cols-1 gap-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((p) => (
           <li key={p.id}>
             <label className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-neon-pink/10">

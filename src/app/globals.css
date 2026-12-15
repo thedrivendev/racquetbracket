@@ -63,6 +63,11 @@ body {
       0 0 0 1px rgb(45 226 255 / 0.08) inset,
       0 0 24px rgb(255 43 214 / 0.18);
     backdrop-filter: blur(6px);
+    /* Never wider than the space it's given, even when it sits in a grid or flex row
+       or holds a long unbroken word such as an email address. */
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .btn {
@@ -131,12 +136,30 @@ body {
   }
   .field {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     border-radius: 0.55rem;
     border: 1px solid rgb(91 108 255 / 0.55);
     background: rgb(11 4 32 / 0.75);
     padding: 0.55rem 0.75rem;
     color: #fff;
     outline: none;
+  }
+  /* iOS Safari gives date/time inputs a built-in width that ignores width: 100% and
+     pushes their card past the screen edge. Dropping the native appearance fixes it;
+     tapping still opens the system picker. */
+  .field[type="date"],
+  .field[type="time"],
+  .field[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-height: 2.6rem;
+    text-align: left;
+  }
+  .field::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
   }
   .field:focus {
     border-color: var(--color-neon-cyan);

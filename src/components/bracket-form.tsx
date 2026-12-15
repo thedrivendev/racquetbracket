@@ -12,7 +12,7 @@ export function BracketForm({ bracket, eventInput }: { bracket?: Bracket; eventI
   const [labels, setLabels] = useState<string[]>(bracket?.court_labels ?? []);
   const courtCount = Math.min(50, Math.max(1, Math.floor(Number(numCourts)) || 1));
   return (
-    <form action={action} className="grid gap-4 sm:grid-cols-2">
+    <form action={action} className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
       {bracket && <input type="hidden" name="id" value={bracket.id} />}
       <div className="sm:col-span-2">
         <label className="field-label">Bracket name</label>
@@ -45,7 +45,7 @@ export function BracketForm({ bracket, eventInput }: { bracket?: Bracket; eventI
       <fieldset className="sm:col-span-2">
         <legend className="field-label">Court labels</legend>
         <p className="mb-2 text-xs text-blush/60">Optional. Leave a court blank to show it as &ldquo;Court 1&rdquo;, &ldquo;Court 2&rdquo;…</p>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: courtCount }, (_, i) => (
             <input
               key={i}

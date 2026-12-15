@@ -17,7 +17,7 @@ export function PlayerForm({ player, onDone }: { player?: Player; onDone?: () =>
   }, [state, player, onDone]);
 
   return (
-    <form ref={formRef} action={action} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.6fr_1.4fr_1.8fr_1fr_0.8fr_auto] lg:items-end">
+    <form ref={formRef} action={action} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1.6fr_1.4fr_1.8fr_1fr_0.8fr_auto] lg:items-end">
       {player && <input type="hidden" name="id" value={player.id} />}
       <div>
         <label className="field-label">Name</label>
