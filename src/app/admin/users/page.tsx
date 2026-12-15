@@ -15,7 +15,7 @@ export default async function UsersPage() {
       <h1 className="heading-neon text-2xl">Users</h1>
       <p className="text-blush/80">
         New email sign-ups start as <b>player</b>. Promote someone to <b>admin</b> so they can register players and create brackets.
-        Players who sign in by text are matched to the registry by phone number.
+        Players don&apos;t need an account: they look up their court on the Player tab of the sign-in page with their mobile number.
       </p>
       <div className="neon-card overflow-x-auto p-6">
         <table className="w-full text-left text-sm">

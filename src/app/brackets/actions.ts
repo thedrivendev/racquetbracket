@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { randomizeCourts, type RandomizerPlayer } from "@/lib/randomizer";
 import { localInputToIso } from "@/lib/time";
 import type { Bracket } from "@/lib/types";
+import { COURT_LABEL_MAX } from "@/lib/courts";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -27,14 +28,25 @@ function parseBracket(fd: FormData) {
   const name = String(fd.get("name") ?? "").trim();
   const format = String(fd.get("format") ?? "");
   const numCourts = Number(fd.get("num_courts"));
+  const rawMode = fd.get("mode");
+  const mode = rawMode === "combo" || rawMode === "mixed" ? rawMode : "random";
   if (!name) return { error: "Give the bracket a name." } as const;
   if (format !== "singles" && format !== "doubles") return { error: "Choose singles or doubles." } as const;
   if (!Number.isInteger(numCourts) || numCourts < 1 || numCourts > 50) return { error: "Courts must be between 1 and 50." } as const;
+  // One optional label per court, in court order; drop any beyond the court count and trailing blanks.
+  const courtLabels = fd
+    .getAll("court_label")
+    .slice(0, numCourts)
+    .map((v) => String(v).trim());
+  while (courtLabels.length && !courtLabels[courtLabels.length - 1]) courtLabels.pop();
+  if (courtLabels.some((l) => l.length > COURT_LABEL_MAX)) return { error: `Court labels can be at most ${COURT_LABEL_MAX} characters.` } as const;
   return {
     data: {
       name,
       format,
       num_courts: numCourts,
+      mode,
+      court_labels: courtLabels,
       event_at: localInputToIso(String(fd.get("event_at") ?? "")),
       location: String(fd.get("location") ?? "").trim() || null,
       notes: String(fd.get("notes") ?? "").trim() || null,
@@ -65,11 +77,12 @@ export async function updateBracket(_: ActionState, fd: FormData): Promise<Actio
     const { supabase, bracket } = await managedBracket(id);
     const parsed = parseBracket(fd);
     if ("error" in parsed) return { error: parsed.error };
-    const formatChanged = parsed.data.format !== bracket.format || parsed.data.num_courts !== bracket.num_courts;
+    const formatChanged =
+      parsed.data.format !== bracket.format || parsed.data.num_courts !== bracket.num_courts || parsed.data.mode !== bracket.mode;
     const { error } = await supabase.from("brackets").update(parsed.data).eq("id", id);
     if (error) return { error: error.message };
     revalidatePath(bracketPath(id));
-    return { ok: formatChanged && bracket.assignment_status !== "none" ? "Saved. Format or courts changed — re-run the randomizer." : "Saved." };
+    return { ok: formatChanged && bracket.assignment_status !== "none" ? "Saved. Format, courts or assignment mode changed — assign courts again to apply it." : "Saved." };
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -144,12 +157,12 @@ export async function confirmPlayers(_: ActionState, fd: FormData): Promise<Acti
 
 export async function runRandomizer(_: ActionState, fd: FormData): Promise<ActionState> {
   const id = String(fd.get("bracket_id") ?? "");
-  const mode = fd.get("mode") === "combo" ? "combo" : "random";
   try {
     const { supabase, bracket } = await managedBracket(id);
+    const mode = bracket.mode;
     const { data: rows, error } = await supabase
       .from("bracket_players")
-      .select("players(id, name, ntrp)")
+      .select("players(id, name, ntrp, gender)")
       .eq("bracket_id", id)
       .eq("status", "confirmed");
     if (error) return { error: error.message };
@@ -183,7 +196,7 @@ export async function confirmAssignments(_: ActionState, fd: FormData): Promise<
   const id = String(fd.get("bracket_id") ?? "");
   try {
     const { supabase, bracket } = await managedBracket(id);
-    if (bracket.assignment_status !== "draft") return { error: "Run the randomizer first." };
+    if (bracket.assignment_status !== "draft") return { error: "Assign courts first." };
     const { count } = await supabase.from("court_assignments").select("id", { count: "exact", head: true }).eq("bracket_id", id);
     if (!count) return { error: "No assignments to confirm." };
 
@@ -204,4 +217,84 @@ export async function reopenAssignments(fd: FormData) {
   const { supabase } = await managedBracket(id);
   await supabase.from("brackets").update({ assignment_status: "draft", assignments_confirmed_at: null }).eq("id", id);
   revalidatePath(bracketPath(id));
+}
+
+/** Clears every court assignment; all courts show as open and players see nothing posted. */
+export async function unassignCourts(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = String(fd.get("bracket_id") ?? "");
+  try {
+    const { supabase } = await managedBracket(id);
+    const { error: delErr } = await supabase.from("court_assignments").delete().eq("bracket_id", id);
+    if (delErr) return { error: delErr.message };
+    const { error } = await supabase
+      .from("brackets")
+      .update({ assignment_status: "none", assignments_confirmed_at: null, randomizer_warnings: [] })
+      .eq("id", id);
+    if (error) return { error: error.message };
+    revalidatePath(bracketPath(id));
+    revalidatePath("/dashboard");
+    return { ok: "Court assignments cleared." };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/**
+ * Duplicate a bracket under a new name and date. Format, courts, assignment mode, location,
+ * notes and the roster carry over; every player starts unconfirmed and no courts are assigned.
+ */
+export async function cloneBracket(_: ActionState, fd: FormData): Promise<ActionState> {
+  const sourceId = String(fd.get("source_id") ?? "");
+  const name = String(fd.get("name") ?? "").trim();
+  const eventInput = String(fd.get("event_at") ?? "");
+  if (!sourceId) return { error: "Choose a bracket to clone." };
+  if (!name) return { error: "Give the new bracket a name." };
+  const eventAt = localInputToIso(eventInput);
+  if (!eventAt) return { error: "Choose a date and time for the new bracket." };
+
+  await requireAdmin(); // redirects non-admins; must stay outside the try so the redirect isn't swallowed
+  let newId: string;
+  try {
+    const { supabase, bracket: source } = await managedBracket(sourceId);
+
+    const { data: created, error } = await supabase
+      .from("brackets")
+      .insert({
+        name,
+        event_at: eventAt,
+        format: source.format,
+        num_courts: source.num_courts,
+        mode: source.mode,
+        court_labels: source.court_labels ?? [],
+        location: source.location,
+        notes: source.notes,
+      })
+      .select("id")
+      .single();
+    if (error) return { error: error.message };
+    newId = created.id;
+
+    const { data: roster, error: rosterErr } = await supabase
+      .from("bracket_players")
+      .select("player_id")
+      .eq("bracket_id", sourceId);
+    if (!rosterErr && roster?.length) {
+      const { error: copyErr } = await supabase
+        .from("bracket_players")
+        .insert(roster.map((r) => ({ bracket_id: newId, player_id: r.player_id, status: "pending" as const })));
+      if (copyErr) {
+        // Don't leave a half-made bracket behind.
+        await supabase.from("brackets").delete().eq("id", newId);
+        return { error: `Couldn't copy the roster: ${copyErr.message}` };
+      }
+    } else if (rosterErr) {
+      await supabase.from("brackets").delete().eq("id", newId);
+      return { error: `Couldn't read the roster: ${rosterErr.message}` };
+    }
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+
+  revalidatePath("/dashboard");
+  redirect(bracketPath(newId));
 }

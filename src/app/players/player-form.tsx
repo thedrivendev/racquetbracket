@@ -17,7 +17,7 @@ export function PlayerForm({ player, onDone }: { player?: Player; onDone?: () =>
   }, [state, player, onDone]);
 
   return (
-    <form ref={formRef} action={action} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1fr_1fr_auto] lg:items-end">
+    <form ref={formRef} action={action} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.6fr_1.4fr_1.8fr_1fr_0.8fr_auto] lg:items-end">
       {player && <input type="hidden" name="id" value={player.id} />}
       <div>
         <label className="field-label">Name</label>
@@ -26,6 +26,10 @@ export function PlayerForm({ player, onDone }: { player?: Player; onDone?: () =>
       <div>
         <label className="field-label">Mobile</label>
         <input name="phone" type="tel" className="field" defaultValue={player ? formatPhone(player.phone) : ""} placeholder="(555) 123-4567" required />
+      </div>
+      <div>
+        <label className="field-label">Email</label>
+        <input name="email" type="email" className="field" defaultValue={player?.email ?? ""} placeholder="john@example.com" autoComplete="off" />
       </div>
       <div>
         <label className="field-label">Gender</label>
@@ -37,7 +41,7 @@ export function PlayerForm({ player, onDone }: { player?: Player; onDone?: () =>
         </select>
       </div>
       <div>
-        <label className="field-label">NTRP</label>
+        <label className="field-label">Rating</label>
         <select name="ntrp" className="field" defaultValue={player ? Number(player.ntrp).toFixed(1) : ""} required>
           <option value="" disabled>Select…</option>
           {NTRP_LEVELS.map((n) => (
@@ -50,7 +54,7 @@ export function PlayerForm({ player, onDone }: { player?: Player; onDone?: () =>
         {player && <button type="button" className="btn btn-ghost" onClick={onDone}>Cancel</button>}
       </div>
       {(state?.error || (state?.ok && !player)) && (
-        <p role={state.error ? "alert" : "status"} className={`text-sm sm:col-span-2 lg:col-span-5 ${state.error ? "text-red-300" : "text-neon-cyan"}`}>
+        <p role={state.error ? "alert" : "status"} className={`text-sm sm:col-span-2 lg:col-span-6 ${state.error ? "text-red-300" : "text-neon-cyan"}`}>
           {state.error ?? state.ok}
         </p>
       )}

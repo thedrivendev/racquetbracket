@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatEventTime } from "@/lib/time";
 import type { Bracket } from "@/lib/types";
 import { StatusChip } from "@/components/status-chip";
+import { CloneBracket } from "@/components/clone-bracket";
 
 type Row = Bracket & { bracket_players: { status: string }[] };
 
@@ -33,7 +34,12 @@ export default async function Dashboard() {
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="heading-neon text-2xl">{profile.role === "super_admin" ? "All brackets" : "Your brackets"}</h1>
-            <Link href="/brackets/new" className="btn btn-pink">+ New bracket</Link>
+            <div className="flex flex-wrap gap-3">
+              <CloneBracket
+                brackets={managed.map((b) => ({ id: b.id, name: b.name, label: `${b.name} · ${formatEventTime(b.event_at)}` }))}
+              />
+              <Link href="/brackets/new" className="btn btn-pink">+ New bracket</Link>
+            </div>
           </div>
           <BracketGrid brackets={managed} empty="No brackets yet — create your first one." />
         </section>
@@ -69,17 +75,27 @@ function BracketGrid({ brackets, empty }: { brackets: Row[]; empty: string }) {
         const confirmed = b.bracket_players.filter((p) => p.status === "confirmed").length;
         return (
           <li key={b.id}>
-            <Link href={`/brackets/${b.id}`} className="neon-card block h-full p-5 transition hover:shadow-[0_0_32px_rgb(255_43_214/0.45)]">
+            {/* The button's link stretches over the whole card, so the card stays clickable. */}
+            <div className="neon-card relative flex h-full flex-col p-5 transition hover:shadow-[0_0_32px_rgb(255_43_214/0.45)]">
               <div className="mb-2 flex items-start justify-between gap-2">
                 <h3 className="font-display text-lg font-bold text-white">{b.name}</h3>
-                <StatusChip status={b.assignment_status} />
+                {b.assignment_status !== "none" && <StatusChip status={b.assignment_status} />}
               </div>
               <p className="text-sm text-neon-cyan">{formatEventTime(b.event_at)}</p>
               {b.location && <p className="text-sm text-blush/70">{b.location}</p>}
               <p className="mt-3 text-xs uppercase tracking-widest text-blush/60">
                 {b.format} · {b.num_courts} court{b.num_courts === 1 ? "" : "s"} · {confirmed}/{b.bracket_players.length} confirmed
               </p>
-            </Link>
+              <div className="mt-auto pt-4">
+                <Link
+                  href={`/brackets/${b.id}`}
+                  aria-label={`View bracket ${b.name}`}
+                  className="btn btn-ghost w-full after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+                >
+                  View bracket
+                </Link>
+              </div>
+            </div>
           </li>
         );
       })}

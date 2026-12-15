@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { toE164 } from "@/lib/phone";
+import { formatEventTime } from "@/lib/time";
+import { CourtCard, type Court } from "@/components/courts-grid";
+import { PhoneInput } from "@/components/phone-input";
+import { courtName } from "@/lib/courts";
+import { lookupCourts, type LookupPlayer, type LookupResult, type LookupState } from "./actions";
 
 type Tab = "admin" | "player";
 
@@ -23,7 +27,7 @@ export function LoginForm({ initialTab, next }: { initialTab: Tab; next: string 
           </button>
         ))}
       </div>
-      {tab === "admin" ? <AdminForm next={next} /> : <PlayerForm next={next} />}
+      {tab === "admin" ? <AdminForm next={next} /> : <PlayerLookup />}
     </div>
   );
 }
@@ -115,75 +119,80 @@ function AdminForm({ next }: { next: string }) {
   );
 }
 
-function PlayerForm({ next }: { next: string }) {
-  const router = useRouter();
-  const [phone, setPhone] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+function PlayerLookup() {
+  const [state, action, pending] = useActionState<LookupState, FormData>(lookupCourts, undefined);
+  const [showForm, setShowForm] = useState(true);
 
-  async function sendCode(e: React.FormEvent) {
-    e.preventDefault();
-    const e164 = toE164(phone);
-    if (!e164) return setMsg({ kind: "error", text: "Enter a valid mobile number." });
-    setBusy(true);
-    setMsg(null);
-    const { error } = await createClient().auth.signInWithOtp({ phone: e164 });
-    setBusy(false);
-    if (error) setMsg({ kind: "error", text: error.message });
-    else setSentTo(e164);
+  if (state?.result && !showForm && !pending) {
+    return <LookupResults result={state.result} onBack={() => setShowForm(true)} />;
   }
 
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
-    if (!sentTo) return;
-    setBusy(true);
-    setMsg(null);
-    const { error } = await createClient().auth.verifyOtp({ phone: sentTo, token: code.trim(), type: "sms" });
-    setBusy(false);
-    if (error) setMsg({ kind: "error", text: error.message });
-    else {
-      router.replace(next);
-      router.refresh();
-    }
-  }
-
-  return sentTo ? (
-    <form onSubmit={verify} className="space-y-4">
-      <h1 className="heading-neon text-lg">Enter your code</h1>
-      <p className="text-sm text-blush/80">We texted a 6-digit code to {sentTo}.</p>
-      <input
-        className="field text-center font-display text-2xl tracking-[0.5em]"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={6}
-        value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-        required
-      />
-      <Message msg={msg} />
-      <button className="btn btn-cyan w-full" disabled={busy || code.length < 6}>
-        {busy ? "Checking…" : "Verify"}
-      </button>
-      <button type="button" className="w-full text-sm text-neon-cyan hover:underline" onClick={() => setSentTo(null)}>
-        Use a different number
-      </button>
-    </form>
-  ) : (
-    <form onSubmit={sendCode} className="space-y-4">
-      <h1 className="heading-neon text-lg">Player sign in</h1>
-      <p className="text-sm text-blush/80">Use the mobile number your bracket admin registered for you.</p>
+  return (
+    <form action={action} onSubmit={() => setShowForm(false)} className="space-y-4">
+      <h1 className="heading-neon text-lg">Find my court</h1>
+      <p className="text-sm text-blush/80">Enter the mobile number your bracket admin registered for you.</p>
       <div>
         <label className="field-label" htmlFor="phone">Mobile number</label>
-        <input id="phone" type="tel" autoComplete="tel" className="field" placeholder="(555) 123-4567" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+        <PhoneInput id="phone" name="phone" />
       </div>
-      <Message msg={msg} />
-      <button className="btn btn-cyan w-full" disabled={busy}>
-        {busy ? "Sending…" : "Text me a code"}
+      {state?.error && <Message msg={{ kind: "error", text: state.error }} />}
+      <button className="btn btn-cyan w-full" disabled={pending}>
+        {pending ? "Looking up…" : "Show my court"}
       </button>
     </form>
   );
+}
+
+function LookupResults({ result, onBack }: { result: LookupResult; onBack: () => void }) {
+  return (
+    <div className="space-y-5">
+      <h1 className="heading-neon text-lg">Hi, {result.player.split(" ")[0]}!</h1>
+      {result.brackets.length === 0 ? (
+        <p className="text-blush/80">You&apos;re not on any upcoming brackets.</p>
+      ) : (
+        <ul className="space-y-6">
+          {result.brackets.map((b, i) => (
+            <li key={i} className="space-y-3 border-t border-hot-pink/20 pt-4 first:border-t-0 first:pt-0">
+              <div>
+                <p className="font-display text-base font-bold text-white">{b.name}</p>
+                <p className="text-sm text-neon-cyan">{formatEventTime(b.event_at)}</p>
+                {b.location && <p className="text-sm text-blush/70">{b.location}</p>}
+              </div>
+              {!b.posted ? (
+                <p className="text-sm text-blush/80">
+                  {b.roster_status === "pending" ? "Your spot is pending confirmation. " : "You're confirmed! "}
+                  Courts haven&apos;t been posted yet. Check back closer to game time.
+                </p>
+              ) : b.court && b.players ? (
+                <CourtCard court={toCourt(b.court, b.players)} label={b.court_label?.trim() || courtName(b.court)} format={b.format} />
+              ) : (
+                <p className="text-sm text-blush/80">You&apos;re sitting out this round.</p>
+              )}
+              {b.notes && <p className="text-xs text-blush/60">{b.notes}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="btn btn-ghost w-full" onClick={onBack}>
+        Look up another number
+      </button>
+    </div>
+  );
+}
+
+function toCourt(number: number, players: LookupPlayer[]): Court {
+  const toPlayer = (p: LookupPlayer, i: number) => ({
+    id: `${p.team}-${i}-${p.name}`,
+    name: p.name,
+    ntrp: Number(p.ntrp),
+    gender: p.gender ?? undefined,
+    isMe: p.is_me,
+  });
+  return {
+    court: number,
+    team1: players.filter((p) => p.team === 1).map(toPlayer),
+    team2: players.filter((p) => p.team === 2).map(toPlayer),
+  };
 }
 
 function Message({ msg }: { msg: { kind: "error" | "info"; text: string } | null }) {

@@ -18,7 +18,7 @@ export default async function PlayersPage() {
         <PlayerForm />
       </section>
       <section className="neon-card p-6">
-        <h2 className="heading-neon mb-4 text-sm">Registry ({players.length})</h2>
+        <h2 className="heading-neon mb-4 text-sm">Roster ({players.length})</h2>
         <PlayersTable players={players} currentUserId={profile.id} isSuperAdmin={profile.role === "super_admin"} />
       </section>
     </div>

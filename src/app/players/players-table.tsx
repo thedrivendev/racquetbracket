@@ -5,6 +5,7 @@ import type { Player } from "@/lib/types";
 import { formatPhone } from "@/lib/phone";
 import { deletePlayer } from "./actions";
 import { PlayerForm } from "./player-form";
+import { ConfirmButton } from "@/components/confirm-button";
 
 export function PlayersTable({ players, currentUserId, isSuperAdmin }: { players: Player[]; currentUserId: string; isSuperAdmin: boolean }) {
   const [q, setQ] = useState("");
@@ -12,23 +13,24 @@ export function PlayersTable({ players, currentUserId, isSuperAdmin }: { players
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return players;
-    return players.filter((p) => p.name.toLowerCase().includes(s) || p.phone.includes(s.replace(/\D/g, "") || "~") || Number(p.ntrp).toFixed(1) === s);
+    return players.filter((p) => p.name.toLowerCase().includes(s) || (p.email ?? "").includes(s) || p.phone.includes(s.replace(/\D/g, "") || "~") || Number(p.ntrp).toFixed(1) === s);
   }, [players, q]);
 
   if (players.length === 0) return <p className="text-blush/70">No players yet. Register your first player above.</p>;
 
   return (
     <div className="space-y-4">
-      <input className="field max-w-sm" placeholder="Search name, phone, or NTRP…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="field max-w-sm" placeholder="Search name, phone, email, or rating…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="font-display text-[0.65rem] uppercase tracking-widest text-neon-cyan">
             <tr>
               <th className="py-2 pr-4">Name</th>
               <th className="py-2 pr-4">Mobile</th>
+              <th className="py-2 pr-4">Email</th>
               <th className="py-2 pr-4">Gender</th>
-              <th className="py-2 pr-4">NTRP</th>
-              <th className="py-2" />
+              <th className="py-2 pr-4">Rating</th>
+              <th className="w-px whitespace-nowrap py-2 text-left">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -37,7 +39,7 @@ export function PlayersTable({ players, currentUserId, isSuperAdmin }: { players
               if (editing === p.id)
                 return (
                   <tr key={p.id} className="border-t border-hot-pink/20">
-                    <td colSpan={5} className="py-3">
+                    <td colSpan={6} className="py-3">
                       <PlayerForm player={p} onDone={() => setEditing(null)} />
                     </td>
                   </tr>
@@ -46,20 +48,25 @@ export function PlayersTable({ players, currentUserId, isSuperAdmin }: { players
                 <tr key={p.id} className="border-t border-hot-pink/20">
                   <td className="py-2 pr-4 font-semibold">{p.name}</td>
                   <td className="py-2 pr-4 tabular-nums text-blush/80">{formatPhone(p.phone)}</td>
+                  <td className="py-2 pr-4 text-blush/80">
+                    {p.email ? <a href={`mailto:${p.email}`} className="hover:text-hot-pink">{p.email}</a> : <span className="text-blush/40">—</span>}
+                  </td>
                   <td className="py-2 pr-4 capitalize text-blush/80">{p.gender}</td>
-                  <td className="py-2 pr-4"><span className="chip text-hot-pink">{Number(p.ntrp).toFixed(1)}</span></td>
-                  <td className="py-2 text-right">
+                  <td className="py-2 pr-4"><span className="chip chip-body text-hot-pink">{Number(p.ntrp).toFixed(1)}</span></td>
+                  <td className="w-px whitespace-nowrap py-2">
                     {canEdit && (
-                      <div className="flex justify-end gap-2">
+                      <div className="flex gap-2">
                         <button className="btn btn-ghost !px-3 !py-1" onClick={() => setEditing(p.id)}>Edit</button>
-                        <form
-                          action={deletePlayer}
-                          onSubmit={(e) => {
-                            if (!window.confirm(`Delete ${p.name}? They will be removed from every bracket.`)) e.preventDefault();
-                          }}
-                        >
+                        <form action={deletePlayer}>
                           <input type="hidden" name="id" value={p.id} />
-                          <button className="btn btn-danger !px-3 !py-1">Delete</button>
+                          <ConfirmButton
+                            className="btn btn-danger !px-3 !py-1"
+                            title="Delete player?"
+                            message={`Delete ${p.name}? They will be removed from every bracket.`}
+                            confirmLabel="Delete"
+                          >
+                            Delete
+                          </ConfirmButton>
                         </form>
                       </div>
                     )}

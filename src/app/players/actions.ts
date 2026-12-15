@@ -11,13 +11,15 @@ export type FormState = { error?: string; ok?: string } | undefined;
 function parsePlayer(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const phone = toE164(String(formData.get("phone") ?? ""));
+  const email = String(formData.get("email") ?? "").trim().toLowerCase() || null;
   const gender = String(formData.get("gender") ?? "");
   const ntrp = Number(formData.get("ntrp"));
   if (!name) return { error: "Name is required." } as const;
   if (!phone) return { error: "Enter a valid mobile number (10-digit US or +country code)." } as const;
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Enter a valid email address, or leave it blank." } as const;
   if (!GENDERS.some((g) => g.value === gender)) return { error: "Choose a gender." } as const;
-  if (!NTRP_LEVELS.includes(ntrp)) return { error: "Choose an NTRP rating." } as const;
-  return { data: { name, phone, gender, ntrp } } as const;
+  if (!NTRP_LEVELS.includes(ntrp)) return { error: "Choose a rating." } as const;
+  return { data: { name, phone, email, gender, ntrp } } as const;
 }
 
 function friendly(message: string) {

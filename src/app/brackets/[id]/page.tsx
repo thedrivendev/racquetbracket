@@ -5,6 +5,7 @@ import { formatEventTime } from "@/lib/time";
 import type { Bracket, CourtRow, RosterRow } from "@/lib/types";
 import { StatusChip } from "@/components/status-chip";
 import { CourtsGrid, groupCourts } from "@/components/courts-grid";
+import { courtName } from "@/lib/courts";
 import { AdminBracket } from "./admin-bracket";
 
 export default async function BracketPage({ params }: PageProps<"/brackets/[id]">) {
@@ -60,7 +61,7 @@ async function PlayerBracket({ bracket }: { bracket: Bracket }) {
           </p>
         ) : myCourt ? (
           <p className="font-display text-xl text-white">
-            You&apos;re on <span className="text-hot-pink">Court {myCourt}</span>
+            You&apos;re on <span className="text-hot-pink">{courtName(myCourt, bracket.court_labels)}</span>
           </p>
         ) : (
           <p className="text-blush/80">You&apos;re sitting out this round.</p>
@@ -70,7 +71,7 @@ async function PlayerBracket({ bracket }: { bracket: Bracket }) {
       {bracket.assignment_status === "confirmed" && (
         <section className="space-y-4">
           <h2 className="heading-neon text-lg">Courts</h2>
-          <CourtsGrid courts={groupCourts(courtRows)} />
+          <CourtsGrid courts={groupCourts(courtRows)} totalCourts={bracket.num_courts} format={bracket.format} labels={bracket.court_labels} />
         </section>
       )}
 
@@ -80,7 +81,7 @@ async function PlayerBracket({ bracket }: { bracket: Bracket }) {
           {rosterRows
             .filter((r) => r.status === "confirmed")
             .map((r) => (
-              <li key={r.player_id} className={`chip normal-case ${r.is_me ? "text-hot-pink" : "text-blush/80"}`}>
+              <li key={r.player_id} className={`chip chip-body ${r.is_me ? "text-hot-pink" : "text-blush/80"}`}>
                 {r.name} · {Number(r.ntrp).toFixed(1)}
               </li>
             ))}

@@ -9,6 +9,12 @@
  * Example: Smith 3.0, Doe 3.5, Jolley 3.5 -> Smith/Doe or Smith/Jolley are
  * valid combo pairs, Doe/Jolley is not.
  *
+ * mixed mode: female and male pairs — every *pair* (same meaning as combo) is
+ *   one female and one male player.
+ *   A player with no recorded gender can fill either side of a pair. When the genders are
+ *   too uneven, players sit out first; only if courts would otherwise go
+ *   unfilled are same-gender pairs made, with a warning.
+ *
  * Combo pairing is always possible when no single NTRP level makes up more
  * than half of the players on court. The algorithm (1) chooses who sits out
  * so that condition holds whenever it can, then (2) repeatedly takes a player
@@ -17,9 +23,9 @@
  * after every step, so it never paints itself into a corner.
  */
 
-export type RandomizerPlayer = { id: string; name: string; ntrp: number };
+export type RandomizerPlayer = { id: string; name: string; ntrp: number; gender?: "male" | "female" };
 export type Format = "singles" | "doubles";
-export type Mode = "random" | "combo";
+export type Mode = "random" | "combo" | "mixed";
 
 export type CourtResult = { court: number; team1: RandomizerPlayer[]; team2: RandomizerPlayer[] };
 export type RandomizerResult = {
@@ -108,6 +114,41 @@ function comboPairs(pool: RandomizerPlayer[], rng: Rng) {
   return { pairs: shuffle(pairs, rng), forcedSameLevel };
 }
 
+/**
+ * Choose who plays in mixed mode and pair them: each pair takes one player for its
+ * "male" slot and one for its "female" slot. Slots are filled by that gender first,
+ * then by players with no recorded gender, and only then by the other gender (a forced pair).
+ */
+function mixedPairs(players: RandomizerPlayer[], pairCount: number, rng: Rng) {
+  const men = shuffle(players.filter((p) => p.gender === "male"), rng);
+  const women = shuffle(players.filter((p) => p.gender === "female"), rng);
+  const flex = shuffle(players.filter((p) => p.gender !== "male" && p.gender !== "female"), rng);
+
+  const menSlots = men.splice(0, pairCount);
+  const womenSlots = women.splice(0, pairCount);
+  // Fill short slots from players with no recorded gender, alternating sides so neither hogs them.
+  while ((menSlots.length < pairCount || womenSlots.length < pairCount) && flex.length) {
+    const side = menSlots.length <= womenSlots.length ? menSlots : womenSlots;
+    side.push(flex.shift()!);
+  }
+  // Still short: borrow from the other gender's surplus (same-gender pairs).
+  let forced = 0;
+  while (menSlots.length < pairCount && women.length) {
+    menSlots.push(women.shift()!);
+    forced++;
+  }
+  while (womenSlots.length < pairCount && men.length) {
+    womenSlots.push(men.shift()!);
+    forced++;
+  }
+
+  const a = shuffle(menSlots, rng);
+  const b = shuffle(womenSlots, rng);
+  const pairs = a.map((p, i) => [p, b[i]] as [RandomizerPlayer, RandomizerPlayer]);
+  const playing = new Set([...a, ...b]);
+  return { pairs, sittingOut: players.filter((p) => !playing.has(p)), forcedSameGender: forced };
+}
+
 export function randomizeCourts(
   players: RandomizerPlayer[],
   opts: { format: Format; courts: number; mode: Mode; rng?: Rng },
@@ -144,13 +185,26 @@ export function randomizeCourts(
       courts.push({ court: c + 1, team1: group.slice(0, half), team2: group.slice(half) });
     }
   } else {
-    const chosen = chooseComboParticipants(players, needed, rng);
-    sittingOut = chosen.sittingOut;
-    const { pairs, forcedSameLevel } = comboPairs(chosen.pool, rng);
-    if (forcedSameLevel > 0) {
-      warnings.push(
-        `${forcedSameLevel} pair${forcedSameLevel === 1 ? "" : "s"} had to share an NTRP level — one level makes up more than half the players.`,
-      );
+    let pairs: [RandomizerPlayer, RandomizerPlayer][];
+    if (opts.mode === "mixed") {
+      const mixed = mixedPairs(players, needed / 2, rng);
+      pairs = mixed.pairs;
+      sittingOut = mixed.sittingOut;
+      if (mixed.forcedSameGender > 0) {
+        warnings.push(
+          `${mixed.forcedSameGender} pair${mixed.forcedSameGender === 1 ? "" : "s"} couldn't be mixed — not enough players of each gender to fill the courts.`,
+        );
+      }
+    } else {
+      const chosen = chooseComboParticipants(players, needed, rng);
+      sittingOut = chosen.sittingOut;
+      const combo = comboPairs(chosen.pool, rng);
+      pairs = combo.pairs;
+      if (combo.forcedSameLevel > 0) {
+        warnings.push(
+          `${combo.forcedSameLevel} pair${combo.forcedSameLevel === 1 ? "" : "s"} had to share a rating — one rating makes up more than half the players.`,
+        );
+      }
     }
     if (opts.format === "singles") {
       pairs.forEach(([a, b], i) => courts.push({ court: i + 1, team1: [a], team2: [b] }));

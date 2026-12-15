@@ -58,7 +58,7 @@ body {
   .neon-card {
     border-radius: 1rem;
     border: 1px solid rgb(255 113 206 / 0.45);
-    background: linear-gradient(160deg, rgb(42 15 92 / 0.85), rgb(11 4 32 / 0.9));
+    background: linear-gradient(160deg, rgb(42 15 92 / 0.9), rgb(11 4 32 / 0.95));
     box-shadow:
       0 0 0 1px rgb(45 226 255 / 0.08) inset,
       0 0 24px rgb(255 43 214 / 0.18);
@@ -156,6 +156,44 @@ body {
     letter-spacing: 0.1em;
     text-transform: uppercase;
     border: 1px solid currentColor;
+  }
+  /* Chip set in the body font (Exo 2), matching player names in the roster. */
+  .chip-body {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: capitalize;
+  }
+
+  .mobile-menu {
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    background: linear-gradient(180deg, rgb(42 15 92 / 0.92), rgb(11 4 32 / 0.96));
+    color: var(--color-blush);
+  }
+  .mobile-menu::backdrop {
+    background: rgb(11 4 32 / 0.6);
+    backdrop-filter: blur(8px);
+  }
+
+  .confirm-dialog {
+    margin: auto;
+    width: min(28rem, calc(100vw - 2rem));
+    border-radius: 1rem;
+    border: 1px solid rgb(255 113 206 / 0.6);
+    background: linear-gradient(160deg, rgb(42 15 92 / 0.97), rgb(11 4 32 / 0.98));
+    color: var(--color-blush);
+    box-shadow:
+      0 0 0 1px rgb(45 226 255 / 0.12) inset,
+      0 0 40px rgb(255 43 214 / 0.35);
+  }
+  .confirm-dialog::backdrop {
+    background: rgb(11 4 32 / 0.7);
+    backdrop-filter: blur(3px);
   }
 
   .court-surface {
